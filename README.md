@@ -1,17 +1,17 @@
-# SIT Battery Degradation Dataset — Code
+# SIT Battery Degradation Dataset: Companion Code
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19769515.svg)](https://doi.org/10.5281/zenodo.19769515)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19769514.svg)](https://doi.org/10.5281/zenodo.19769514)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Python utilities and Jupyter notebooks for working with the
-**SIT Battery Degradation Dataset** —
+**SIT Battery Degradation Dataset**:
 22 large-format prismatic LiFePO₄ cells (50 Ah, 3.2 V nominal; Narada FE50B)
 cycled over ~18 months at Singapore Institute of Technology (SIT).
 
 > **Dataset download (required):**
 > The raw cycling data (~14,800 xlsx/csv files) is published separately at the
 > SIT Institutional Research Repository.
-> DOI: `[insert SIT IRR DOI here]`
+> DOI: [10.25447/sit.32101523](https://doi.org/10.25447/sit.32101523)
 > Download and extract so that `Data/` sits next to this `Code/` folder:
 >
 > ```
@@ -120,11 +120,11 @@ summary = ds.summary()                     # per-cell statistics table
 | G1    | 10    | 1C (50 A)        | Ambient     | Deep cycling  |
 | G2    | 4     | 1C (50 A)        | 40 °C       | Deep cycling  |
 | G3    | 6     | 2C (100 A)       | 40 °C       | Deep cycling  |
-| G4    | 2     | —                | Ambient     | Micro cycling |
+| G4    | 2     | n/a              | Ambient     | Micro cycling |
 
 > **G4 note:** Micro-cycling data (`ch5`, `ch7`) uses raw Chroma CSV exports.
 > Use `cell.list_micro_files()` / `cell.load_micro_file(index)` to access them.
-> Capacity fade methods apply to deep-cycling cells (G1–G3) only.
+> Capacity fade methods apply to deep-cycling cells (G1 to G3) only.
 
 ---
 
@@ -152,23 +152,25 @@ See `requirements.txt` for pinned minimum versions.
 
 If you use this code or dataset, please cite the associated publication:
 
-> Ponnambalam, K., Balakrishnan, S., Soh, C. B., Sharma, A. & Lee, S. S.
+> Ponnambalam, K., Sivaneasan, B., Sharma, A., Lee, S. S. & Soh, C. B.
 > "Multi-condition ageing dataset for large-format prismatic LiFePO₄ batteries
 > with per-cell thermal monitoring." *Scientific Data* (under review, 2026).
-> Code DOI: https://doi.org/10.5281/zenodo.19769515
+>
+> Dataset DOI: https://doi.org/10.25447/sit.32101523  
+> Code DOI: https://doi.org/10.5281/zenodo.19769514
 
 ---
 
 ## Authors
 
-Karthickumar Ponnambalam¹, B. Sivaneasan², Chew Beng Soh¹, Anurag Sharma¹, Sze Sing Lee¹
+Karthickumar Ponnambalam¹, B. Sivaneasan², Anurag Sharma¹, Sze Sing Lee¹, Chew Beng Soh²
 
-¹ Newcastle University in Singapore  
+¹ Newcastle University, Singapore  
 ² Singapore Institute of Technology
 
 ---
 
 ## License
 
-This code is released under the **MIT License** — see [LICENSE](LICENSE) for details.  
+This code is released under the **MIT License**; see [LICENSE](LICENSE) for details.  
 The accompanying dataset is released under **CC BY 4.0**.
