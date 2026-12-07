@@ -37,7 +37,7 @@ GROUP_REGISTRY: dict[str, dict] = {
             "101-1", "101-3",
         ],
         "c_rate": "1C",
-        "environment": "ambient",
+        "environment": "room_temperature_in_bag",
         "mode": "deep_cycling",
     },
     "G2": {
@@ -55,7 +55,7 @@ GROUP_REGISTRY: dict[str, dict] = {
     "G4": {
         "cells": ["ch5", "ch7"],
         "c_rate": "micro",
-        "environment": "ambient",
+        "environment": "room_temperature_in_bag",
         "mode": "micro_cycling",
     },
 }
@@ -75,6 +75,11 @@ for _cid in ["101-1", "101-3"]:
 for _cid in ["ch5", "ch7"]:
     _CELL_TESTER_MAP[_cid] = "Chroma_101"
 
+# The micro-cycled cells are also known by their dataset names 101-5 and 101-7
+_CELL_ALIASES: dict[str, str] = {"101-5": "ch5", "101-7": "ch7"}
+# Name used in the per-cell files of version 3 (temperature, time series, sessions)
+_CELL_FILE_NAME: dict[str, str] = {"ch5": "101-5", "ch7": "101-7"}
+
 # Map cell ID → group
 _CELL_GROUP_MAP: dict[str, str] = {}
 for _grp, _info in GROUP_REGISTRY.items():
@@ -89,12 +94,13 @@ UNIFIED_COLUMNS = [
 
 
 # ---------------------------------------------------------------------------
-# CellData — wrapper around one cell's data
+# CellData: wrapper around one cell's data
 # ---------------------------------------------------------------------------
 class CellData:
     """Provides convenient access to a single cell's cycling and capacity data."""
 
     def __init__(self, cell_id: str, data_root: str | Path):
+        cell_id = _CELL_ALIASES.get(cell_id, cell_id)
         self.cell_id = cell_id
         self.data_root = Path(data_root)
         self.tester = _CELL_TESTER_MAP.get(cell_id)
@@ -120,16 +126,21 @@ class CellData:
         return candidate if candidate.is_file() else None
 
     def _d_file_list(self) -> Optional[Path]:
-        """Deprecated — returns None (D_File_List no longer published)."""
+        """Deprecated: returns None (D_File_List no longer published)."""
         return None
 
     def _temp_file(self) -> Optional[Path]:
         """Path to the standalone per-cell temperature CSV."""
         candidate = (
             self.data_root / self.tester / "Temperature"
-            / f"{self.cell_id}_temperature.csv"
+            / f"{self.file_name}_temperature.csv"
         )
         return candidate if candidate.is_file() else None
+
+    @property
+    def file_name(self) -> str:
+        """Cell name used in the per-cell files (``101-5`` and ``101-7`` for the G4 cells)."""
+        return _CELL_FILE_NAME.get(self.cell_id, self.cell_id)
 
     def _micro_folder(self) -> Optional[Path]:
         """Path to the Micro_Cycling folder for G4 cells (Channel_5 / Channel_7)."""
@@ -254,7 +265,9 @@ class CellData:
     def load_temperature(self) -> pd.DataFrame:
         """Load the standalone per-cell temperature CSV.
 
-        Returns a DataFrame with columns ``[datetime, temperature_C]``.
+        Returns a DataFrame with a ``datetime`` column (Singapore time) and one
+        temperature column per sensor: ``temperature_C`` for the Repower cells,
+        ``temperature_T<n>_C`` (two sensors) for the Chroma cells.
         Raises FileNotFoundError if no temperature file exists.
         """
         tf = self._temp_file()
@@ -269,6 +282,44 @@ class CellData:
     def has_temperature(self) -> bool:
         """Whether a standalone temperature CSV is available."""
         return self._temp_file() is not None
+
+    # ------------------------------------------------------------------
+    # Complete records (version 3): time series, sessions, event log
+    # ------------------------------------------------------------------
+    def load_timeseries(self, curated_only: bool = False,
+                        usecols: Optional[list[str]] = None) -> pd.DataFrame:
+        """Load the per-row time series (``TimeSeries/<cell>_timeseries.csv.gz``).
+
+        Every tester record with its absolute timestamp (``timestamp_sgt``,
+        Singapore time), session, cycle and step identifiers and session
+        quality flag. With ``curated_only=True`` the sessions flagged
+        ``not_in_v2`` are dropped, leaving the sessions of the curated
+        per-cycle files. ``usecols`` limits the columns read (the files of the
+        Repower cells hold about 12 million rows).
+        """
+        path = self.data_root / "TimeSeries" / f"{self.file_name}_timeseries.csv.gz"
+        if not path.is_file():
+            raise FileNotFoundError(f"No time series file found: {path}")
+        cols = None
+        if usecols is not None:
+            cols = list(dict.fromkeys(list(usecols) + (["quality_flag"] if curated_only else [])))
+        df = pd.read_csv(path, usecols=cols, dtype={"quality_flag": "string", "session_id": "string"},
+                         parse_dates=["timestamp_sgt"] if cols is None or "timestamp_sgt" in cols else None)
+        if curated_only:
+            df = df[~df["quality_flag"].fillna("").str.contains("not_in_v2")]
+        return df
+
+    def load_sessions(self) -> pd.DataFrame:
+        """Load the session table (``Sessions/<cell>_sessions.csv``)."""
+        return pd.read_csv(self.data_root / "Sessions" / f"{self.file_name}_sessions.csv",
+                           parse_dates=["start_sgt", "end_sgt"])
+
+    def load_events(self) -> pd.DataFrame:
+        """Load the tester event log (``Sessions/<cell>_events.csv``; Repower cells only)."""
+        path = self.data_root / "Sessions" / f"{self.file_name}_events.csv"
+        if not path.is_file():
+            raise FileNotFoundError(f"No event log for cell {self.cell_id} (Chroma exports have none)")
+        return pd.read_csv(path)
 
     # ------------------------------------------------------------------
     # Micro-cycling (G4 cells only)
@@ -314,7 +365,7 @@ class CellData:
 
 
 # ---------------------------------------------------------------------------
-# SITDataset — top-level entry point
+# SITDataset: top-level entry point
 # ---------------------------------------------------------------------------
 class SITDataset:
     """Top-level handle to the SIT battery degradation dataset.
@@ -363,7 +414,7 @@ class SITDataset:
         return ids
 
     def get_group(self, group: str) -> list[CellData]:
-        """Return list of ``CellData`` objects for a group (G1–G4)."""
+        """Return list of ``CellData`` objects for a group (G1 to G4)."""
         return [self._cells[c] for c in self.list_cells(group)]
 
     # ------------------------------------------------------------------

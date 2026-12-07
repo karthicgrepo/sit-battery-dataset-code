@@ -1,4 +1,4 @@
-# SIT Battery Dataset — Python Dependencies
+# SIT Battery Dataset: Python Dependencies
 # Install with:  pip install -r requirements.txt
 pandas>=1.5
 numpy>=1.23
